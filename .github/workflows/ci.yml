@@ -1,0 +1,15 @@
+name: Build Docker image
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+      - name: Build the image
+        run: docker build -t cicd-fastapi-lab:ci .
