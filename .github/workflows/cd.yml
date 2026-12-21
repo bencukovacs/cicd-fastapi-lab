@@ -1,0 +1,16 @@
+name: Deploy to staging
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, staging]
+
+    steps:
+      - name: Check Kubernetes connection
+        run: |
+          kubectl config current-context
+          kubectl --context kind-cicd-lab get nodes
+          kubectl --context kind-cicd-lab get pods
