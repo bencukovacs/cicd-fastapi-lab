@@ -1,11 +1,19 @@
 name: Deploy to staging
 
 on:
+  workflow_run:
+    workflows: ["Build and publish Docker image"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
     runs-on: [self-hosted, linux, x64, staging]
 
     steps:
@@ -14,3 +22,16 @@ jobs:
           kubectl config current-context
           kubectl --context kind-cicd-lab get nodes
           kubectl --context kind-cicd-lab get pods
+      
+      - name: Deploy new image
+        env:
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          kubectl --context kind-cicd-lab -n default \
+            set image deployment/fastapi \
+            fastapi=ghcr.io/bencukovacs/cicd-fastapi-lab:${IMAGE_TAG}
+
+      - name: Verify rollout
+        run: |
+          kubectl --context kind-cicd-lab -n default \
+            rollout status deployment/fastapi --timeout=120s
