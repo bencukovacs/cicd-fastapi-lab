@@ -54,7 +54,7 @@ jobs:
         id: smoke
         run: |
           kubectl --context kind-cicd-lab \
-            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/broken' \
+            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/health' \
             --request-timeout=10s
 
       - name: Rollback failed deployment
