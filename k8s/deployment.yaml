@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fastapi
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: fastapi
+
+  template:
+    metadata:
+      labels:
+        app: fastapi
+
+    spec:
+      imagePullSecrets:
+        - name: ghcr-secret
+
+      containers:
+        - name: fastapi
+          image: ghcr.io/bencukovacs/cicd-fastapi-lab:ec63b64896a1a14b66643e6728e38be1ab52e461
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5050
