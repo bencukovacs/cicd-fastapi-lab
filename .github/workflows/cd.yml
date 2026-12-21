@@ -35,3 +35,9 @@ jobs:
         run: |
           kubectl --context kind-cicd-lab -n default \
             rollout status deployment/fastapi --timeout=120s
+
+      - name: Smoke test
+        run: |
+          kubectl --context kind-cicd-lab \
+            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/health' \
+            --request-timeout=10s
