@@ -4,7 +4,7 @@ metadata:
   name: fastapi
 
 spec:
-  replicas: 1
+  replicas: 3
 
   selector:
     matchLabels:
@@ -21,7 +21,23 @@ spec:
 
       containers:
         - name: fastapi
-          image: ghcr.io/bencukovacs/cicd-fastapi-lab:ec63b64896a1a14b66643e6728e38be1ab52e461
+          image: ghcr.io/bencukovacs/cicd-fastapi-lab:76219d82f41a79de23293bae57c2daae738228a3
           imagePullPolicy: Always
           ports:
             - containerPort: 5050
+          
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5050
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5050
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
