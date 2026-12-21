@@ -23,6 +23,19 @@ jobs:
           kubectl --context kind-cicd-lab get nodes
           kubectl --context kind-cicd-lab get pods
       
+      - name: Save current revision
+        id: previous
+        run: |
+          kubectl --context kind-cicd-lab -n default \
+            rollout status deployment/fastapi --timeout=30s
+
+          REVISION=$(kubectl --context kind-cicd-lab -n default \
+            get deployment fastapi \
+            -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
+
+          test -n "$REVISION"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+
       - name: Deploy new image
         env:
           IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -32,12 +45,31 @@ jobs:
             fastapi=ghcr.io/bencukovacs/cicd-fastapi-lab:${IMAGE_TAG}
 
       - name: Verify rollout
+        id: rollout
         run: |
           kubectl --context kind-cicd-lab -n default \
             rollout status deployment/fastapi --timeout=120s
 
       - name: Smoke test
+        id: smoke
         run: |
           kubectl --context kind-cicd-lab \
-            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/health' \
+            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/broken' \
             --request-timeout=10s
+
+      - name: Rollback failed deployment
+        if: >-
+            failure() &&
+            (steps.rollout.outcome == 'failure' ||
+            steps.smoke.outcome == 'failure')
+        env:
+          PREVIOUS_REVISION: ${{ steps.previous.outputs.revision }}
+        run: |
+          echo "Rolling back to revision $PREVIOUS_REVISION"
+
+          kubectl --context kind-cicd-lab -n default \
+            rollout undo deployment/fastapi \
+            --to-revision="$PREVIOUS_REVISION"
+
+          kubectl --context kind-cicd-lab -n default \
+            rollout status deployment/fastapi --timeout=120s
