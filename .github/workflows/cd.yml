@@ -17,44 +17,51 @@ jobs:
     runs-on: [self-hosted, linux, x64, staging]
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
       - name: Check Kubernetes connection
         run: |
           kubectl config current-context
           kubectl --context kind-cicd-lab get nodes
-          kubectl --context kind-cicd-lab get pods
+          kubectl --context kind-cicd-lab -n staging get pods
       
       - name: Save current revision
         id: previous
         run: |
-          kubectl --context kind-cicd-lab -n default \
+          kubectl --context kind-cicd-lab -n staging \
             rollout status deployment/fastapi --timeout=30s
 
-          REVISION=$(kubectl --context kind-cicd-lab -n default \
+          REVISION=$(kubectl --context kind-cicd-lab -n staging \
             get deployment fastapi \
             -o jsonpath='{.metadata.annotations.deployment\.kubernetes\.io/revision}')
 
           test -n "$REVISION"
           echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
 
-      - name: Deploy new image
+      - name: Deploy staging with Kustomize
         env:
           IMAGE_TAG: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
-          kubectl --context kind-cicd-lab -n default \
-            set image deployment/fastapi \
-            fastapi=ghcr.io/bencukovacs/cicd-fastapi-lab:${IMAGE_TAG}
+          set -o pipefail
+
+          kubectl kustomize k8s/overlays/staging |
+            sed "s/STAGING_IMAGE_TAG/${IMAGE_TAG:?}/g" |
+            kubectl --context kind-cicd-lab -n staging apply -f -
 
       - name: Verify rollout
         id: rollout
         run: |
-          kubectl --context kind-cicd-lab -n default \
+          kubectl --context kind-cicd-lab -n staging \
             rollout status deployment/fastapi --timeout=120s
 
       - name: Smoke test
         id: smoke
         run: |
           kubectl --context kind-cicd-lab \
-            get --raw='/api/v1/namespaces/default/services/fastapi/proxy/health' \
+          get --raw='/api/v1/namespaces/staging/services/fastapi/proxy/health' \
             --request-timeout=10s
 
       - name: Rollback failed deployment
@@ -67,9 +74,9 @@ jobs:
         run: |
           echo "Rolling back to revision $PREVIOUS_REVISION"
 
-          kubectl --context kind-cicd-lab -n default \
+          kubectl --context kind-cicd-lab -n staging \
             rollout undo deployment/fastapi \
             --to-revision="$PREVIOUS_REVISION"
 
-          kubectl --context kind-cicd-lab -n default \
+          kubectl --context kind-cicd-lab -n staging \
             rollout status deployment/fastapi --timeout=120s
