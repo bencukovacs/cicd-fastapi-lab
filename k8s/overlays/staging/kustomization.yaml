@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+namespace: staging
+
+replicas:
+  - name: fastapi
+    count: 2
+
+images:
+  - name: ghcr.io/bencukovacs/cicd-fastapi-lab
+    newTag: "STAGING_IMAGE_TAG"
