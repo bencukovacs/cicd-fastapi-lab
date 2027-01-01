@@ -11,7 +11,7 @@ def hello():
 
 @app.get("/health")
 def health():
-    return {"status": "broken"}
+	return {"status": "healthy"}
 
 @app.get("/whoami")
 def whoami():
