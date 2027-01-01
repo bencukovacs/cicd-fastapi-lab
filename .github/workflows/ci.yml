@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - run: docker build -t cicd-fastapi-lab:ci .
 
   publish:
@@ -39,12 +41,19 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Build and push the image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          set -euo pipefail
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          image="$repository:$GITHUB_SHA"
           docker build -t "$image" .
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$image"
-          echo "Published $image"
+          docker push "$image" | tee "$RUNNER_TEMP/push.log"
+          digest=$(awk '$2 == "digest:" {print $3}' "$RUNNER_TEMP/push.log")
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '### Published image\nCommit `%s`\n\nImage `%s@%s`\n\nDeployment digest `%s`\n' \
+            "$GITHUB_SHA" "$repository" "$digest" "$digest" >> "$GITHUB_STEP_SUMMARY"
